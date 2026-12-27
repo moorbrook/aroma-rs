@@ -428,3 +428,46 @@ pub fn add_sort(dst: &mut Vec<i32>, elem: i32) {
     assert!(idx1.method_refs().iter().any(|m| m.path == "clean.rs" && m.name == "add_sort"));
     assert!(idx1.method_refs().iter().any(|m| m.path == "broken_brace.rs" && m.name == "healthy"));
 }
+
+fn leaves<'a>(node: &'a Node, out: &mut Vec<&'a aroma::Token>) {
+    match node {
+        Node::Token(t) => out.push(t),
+        Node::Tree(kids) => kids.iter().for_each(|k| leaves(k, out)),
+    }
+}
+
+/// Whether each occurrence of `name` in the body of a function was read as a local variable.
+fn is_local(body: &str, name: &str) -> Vec<bool> {
+    let methods = rust_language().parse_methods(&format!("fn f() {{ {body} }}"), "m.rs");
+    assert_eq!(methods.len(), 1, "{body}");
+    let mut out = Vec::new();
+    leaves(&methods[0].body, &mut out);
+    out.iter().filter(|t| t.text == name).map(|t| t.local).collect()
+}
+
+#[test]
+fn test_mismatched_close_in_type_does_not_swallow_later_code() {
+    // A name inside a type is never a local, so `v` shows whether the type ended at the `=`.
+    for ty in ["[A]", "[A)]", "(A])"] {
+        assert_eq!(is_local(&format!("let v = 1; let x: {ty} = y; g(v);"), "v"), [true, true], "{ty}");
+    }
+}
+
+#[test]
+fn test_mismatched_close_in_closure_params_still_finds_closing_pipe() {
+    for params in ["a: (A), b", "a: (A]), b", "a: [A)], b"] {
+        let body = format!("h(|{params}| k(a, b, c));");
+        assert_eq!(is_local(&body, "b"), [true, true], "{body}");
+        assert_eq!(is_local(&body, "c"), [false], "{body}");
+    }
+}
+
+#[test]
+fn test_mismatched_close_in_for_pattern_still_finds_in() {
+    // The outer `{` pairs with the stray `}`, so the function body still ends in the right place.
+    for start in ["for (a, b)", "{ for (a}, b)", "{ for [a}, b]"] {
+        let body = format!("{start} in xs.iter() {{ g(a, b); }}");
+        assert_eq!(is_local(&body, "b"), [true, true], "{body}");
+        assert_eq!(is_local(&body, "xs"), [false], "{body}");
+    }
+}

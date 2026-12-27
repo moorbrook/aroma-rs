@@ -1350,14 +1350,14 @@ fn find_closure_close_pipe(toks: &[RsTok], pipe_idx: usize, limit: usize) -> Opt
                 if paren == 0 && bracket == 0 && brace == 0 {
                     return None;
                 }
-                paren -= 1;
+                paren = paren.saturating_sub(1);
             }
             TK::LBracket => bracket += 1,
             TK::RBracket => {
                 if paren == 0 && bracket == 0 && brace == 0 {
                     return None;
                 }
-                bracket -= 1;
+                bracket = bracket.saturating_sub(1);
             }
             TK::LBrace => {
                 if paren == 0 && bracket == 0 && brace == 0 {
@@ -1453,7 +1453,7 @@ fn collect_range_bindings(
                             if p == 0 && bk == 0 && br == 0 {
                                 break;
                             }
-                            br -= 1;
+                            br = br.saturating_sub(1);
                         }
                         TK::KwIn | TK::Semi if p == 0 && bk == 0 && br == 0 => break,
                         _ => {}
@@ -1730,14 +1730,14 @@ impl<'a> RsParser<'a> {
                     if paren == 0 && bracket == 0 && angle == 0 && brace == 0 {
                         break;
                     }
-                    paren -= 1;
+                    paren = paren.saturating_sub(1);
                 }
                 TK::LBracket => bracket += 1,
                 TK::RBracket => {
                     if paren == 0 && bracket == 0 && angle == 0 && brace == 0 {
                         break;
                     }
-                    bracket -= 1;
+                    bracket = bracket.saturating_sub(1);
                 }
                 TK::Lt => angle += 1,
                 TK::Gt => {

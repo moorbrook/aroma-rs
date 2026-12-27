@@ -416,3 +416,39 @@ fn prop_recommend_min_support_invariants() {
         }
     }
 }
+
+/// Joins random words, most of which leave brackets, strings and comments unbalanced.
+fn gen_malformed(rng: &mut Rng) -> String {
+    const WORDS: &[&str] = &[
+        "fn", "fn f(a: u8) {", "let", "let a =", "for", "in", "if", "else", "while", "match x {", "impl X for Y {",
+        "def f(a):", "class C:", "function f(a) {", "const", "return", "import", "lambda x:", "=>", "async", "a", "b",
+        "Foo", "_", "é", "0", "1.5e3", "'a", "'", "\"", "\"s\"", "`", "${", "r#\"z\"z\"#", "\"\"\"", "// c\n",
+        "/* d /* e */ \n", "#", "|", "|a|", "||", "&&", "<", ">", ">>", "=", "+", "-", "*", "/", "!", "?", "@", ".",
+        "..=", ",", ";", ":", "::", "->", "(", ")", "[", "]", "{", "}", "(", ")", "[", "]", "{", "}", "\n", "\n    ",
+    ];
+    let mut out = String::new();
+    for _ in 0..rng.range(48) {
+        out.push_str(WORDS[rng.range(WORDS.len())]);
+        if rng.range(8) != 0 {
+            out.push(' ');
+        }
+    }
+    out
+}
+
+/// `cargo test` checks arithmetic overflow, so this also covers counters that go below zero.
+#[test]
+fn malformed_source_never_panics_a_front_end() {
+    let mut rng = Rng(7);
+    let languages = aroma::builtin_languages();
+    let mut methods = vec![0usize; languages.len()];
+    for _ in 0..5_000 {
+        let source = gen_malformed(&mut rng);
+        for (lang, count) in languages.iter().zip(&mut methods) {
+            let path = format!("m{}", lang.extensions()[0]);
+            *count += lang.parse_methods(&source, &path).len();
+            let _ = lang.parse_snippet(&source, &SnippetOptions::default());
+        }
+    }
+    assert!(methods.iter().all(|&n| n > 100), "too few functions parsed to mean anything: {methods:?}");
+}
